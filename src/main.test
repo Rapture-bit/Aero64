@@ -1,0 +1,60 @@
+#include <windows.h>
+#include <winternl.h>
+#include <stdio.h>
+
+typedef NTSTATUS (NTAPI *NtRaiseHardError_t)(
+    NTSTATUS, ULONG, ULONG,
+    PULONG_PTR, ULONG, PULONG
+);
+
+typedef VOID (NTAPI *RtlInitUnicodeString_t)(
+    PUNICODE_STRING, PCWSTR
+);
+
+int main(void)
+{
+    HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
+
+    if (!ntdll)
+        return 1;
+
+    NtRaiseHardError_t NtRaiseHardError =
+        (NtRaiseHardError_t)(void (*)(void))
+        GetProcAddress(ntdll, "NtRaiseHardError");
+
+    RtlInitUnicodeString_t RtlInitUnicodeString =
+        (RtlInitUnicodeString_t)(void (*)(void))
+        GetProcAddress(ntdll, "RtlInitUnicodeString");
+
+    if (!NtRaiseHardError || !RtlInitUnicodeString)
+        return 1;
+
+    UNICODE_STRING title;
+    UNICODE_STRING message;
+
+    RtlInitUnicodeString(&title, L"ERROR! FURRY DETECTED!");
+    RtlInitUnicodeString(&message, L"Kittens is a furry!");
+
+    ULONG_PTR params[] = {
+        (ULONG_PTR)&message,
+        (ULONG_PTR)&title,
+        MB_OK | MB_ICONERROR,
+        INFINITE
+    };
+
+    ULONG response = 0;
+
+    NTSTATUS status = NtRaiseHardError(
+        (NTSTATUS)0x50000018,
+        4,
+        0x3,
+        params,
+        0,
+        &response
+    );
+
+    printf("NTSTATUS: 0x%08X\n", (unsigned int)status);
+    printf("Response: %u\n", (unsigned int)response);
+
+    return 0;
+}
